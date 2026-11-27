@@ -8,7 +8,7 @@ Three quick mini games:
 2. **Load the truck**: fit the cabinets into the cargo bed.
 3. **Rush job**: pick the right tool and fix stains, leaks and sparks before the grand opening.
 
-**Status:** in development. All three levels are playable. Scores are kept on each phone until a Firebase project is set in `leaderboard-config.js` (rules in `firestore.rules`).
+**Status:** in development. All three levels are playable. The leaderboard is online (Cloud Firestore, see `leaderboard-config.js` and `firestore.rules`); scores are also kept on each phone.
 
 Play: https://boogs77.github.io/salvate-classic-arcade/
 
