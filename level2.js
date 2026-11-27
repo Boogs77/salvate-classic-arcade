@@ -98,10 +98,6 @@ function draw(s, labels) {
 
   s.grid.forEach((row, y) => row.forEach((c, x) => { if (c) cell(OX + x * T, OY + y * T, c); }));
   if (!s.over) {
-    // shadow where the piece would land
-    const ghost = { ...s.piece };
-    while (fits(s, { ...ghost, y: ghost.y + 1 })) ghost.y++;
-    for (const [x, y] of cells(ghost)) { A.r(P.teal, OX + x * T + 1, OY + y * T + 1, T - 2, T - 2); A.r(P.sand, OX + x * T + 3, OY + y * T + 3, T - 6, T - 6); }
     for (const [x, y] of cells(s.piece)) cell(OX + x * T, OY + y * T, s.piece.c);
   }
   // side panel

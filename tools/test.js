@@ -101,4 +101,21 @@ for (let n = 0; n < 20; n++) {
 }
 assert(loaded >= 19, 'level 2 cannot be completed: ' + loaded + '/20');
 console.log('OK: level 2 loaded ' + loaded + '/20 times');
+// level 3: a quick and accurate player wins, an idle one loses all the lives
+const L3 = require('../level3.js');
+let opened = 0;
+for (let n = 0; n < 40; n++) {
+  const g = L3.create('kid', 3, 0, random);
+  for (let f = 0; f < 60 * 300 && !g.over; f++) {
+    if (f % 66 === 0 && g.problems.length) { L3.select(g, g.problems[0].type); L3.fix(g, g.problems[0]); }   // about one fix a second
+    L3.update(g, 1 / 60);
+  }
+  if (g.won) opened++;
+  L3.draw(g, { level: 'L', opening: 'x', progress: 'x', pick: 'x', ready: 'x', tools: ['a', 'b', 'c'] });
+}
+assert(opened === 40, 'level 3 too hard: ' + opened + '/40');
+const idle = L3.create('kid', 3, 0, random);
+for (let f = 0; f < 60 * 300 && !idle.over; f++) L3.update(idle, 1 / 60);
+assert(idle.over && !idle.won && idle.lives === 0, 'level 3 cannot be lost');
+console.log('OK: level 3 opened ' + opened + '/40 times');
 console.log('OK: ' + open + ' corridor tiles, ' + s.total + ' items, cleared in ' + s.t.toFixed(0) + ' s, random games lost ' + lost + '/40');

@@ -7,13 +7,14 @@ const vm = require('vm');
 
 const handlers = {}, saved = {};
 let next = null, now = 0;
+const nameInput = { style: {}, value: '', focus() {}, blur() {} };
 const ctx = new Proxy({}, { get: () => () => {}, set: () => true });
 const sandbox = {
   console, Math, URLSearchParams,
   location: { search: '' },
   document: {
     documentElement: {},
-    getElementById: () => ({ width: 720, height: 1280, getContext: () => ctx, getBoundingClientRect: () => ({ left: 0, top: 0, width: 180, height: 320 }) })
+    getElementById: id => id === 'name' ? nameInput : { width: 720, height: 1280, getContext: () => ctx, getBoundingClientRect: () => ({ left: 0, top: 0, width: 180, height: 320 }) }
   },
   localStorage: { getItem: k => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } },
   Image: function () { return {}; },
@@ -22,10 +23,10 @@ const sandbox = {
 };
 sandbox.window = sandbox;
 vm.createContext(sandbox);
-for (const f of ['pixel-font.js', 'art.js', 'level1.js', 'level2.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), sandbox);
+for (const f of ['pixel-font.js', 'art.js', 'level1.js', 'level2.js', 'level3.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), sandbox);
 
 let run = null;
-for (const name of ['Level1', 'Level2']) {
+for (const name of ['Level1', 'Level2', 'Level3']) {
   const create = sandbox[name].create;
   sandbox[name].create = (...args) => (run = create(...args));
 }
@@ -67,5 +68,20 @@ assert.strictEqual(run.grid.flat().filter(Boolean).length, before + 4, 'one down
 
 run.won = run.over = true;
 wait(1.5);
-assert(JSON.parse(saved['salvate.scores']).length === 1, 'final score not saved');
-console.log('OK: touch controls and level flow');
+tap(90, 255);                 // next level
+tap(90, 298);                 // go
+assert(run.problems, 'level 3 did not start');
+wait(2);
+const problem = run.problems[0], [px, py] = sandbox.Level3.SPOTS[problem.spot];
+tap(32 + problem.type * 58, 295);   // pick the matching tool
+assert.strictEqual(run.tool, problem.type, 'tool not selected');
+tap(px, py);
+assert.strictEqual(run.fixed, 1, 'tap does not fix the problem');
+run.won = run.over = true;
+wait(1.5);
+assert.strictEqual(nameInput.style.display, 'block', 'no signature field');
+nameInput.value = 'test';
+tap(90, 242);                 // save
+const board = JSON.parse(saved['salvate.scores']);
+assert.deepStrictEqual([board.length, board[0].name], [1, 'TEST'], 'signature not saved');
+console.log('OK: touch controls, three levels and signature');

@@ -1,8 +1,10 @@
 /* Save Classic Arcade: scenes, buttons, touch and keyboard input, main loop. */
 (() => {
 'use strict';
-const A = window.Art, P = A.P, W = A.W, H = A.H, L1 = window.Level1, L2 = window.Level2;
-const cv = document.getElementById('c');
+const A = window.Art, P = A.P, W = A.W, H = A.H;
+const LEVELS = { 1: window.Level1, 2: window.Level2, 3: window.Level3 }, LAST = 3;
+const L1 = window.Level1, L2 = window.Level2, L3 = window.Level3;
+const cv = document.getElementById('c'), nameInput = document.getElementById('name');
 const ctx = cv.getContext('2d');
 const S = cv.width / W;
 A.ctx = ctx;
@@ -16,25 +18,35 @@ const TEXT = {
   it: { sub: 'Salviamo la sala giochi', play: 'Gioca', scores: 'Classifica', who: 'Chi sei?', next: 'Avanti', start: 'Via!', back: 'Menu',
     level: 'Liv', left: 'Da recuperare', swipe: 'Scorri il dito per guidare', scared: 'Ora scappano loro!', ready: 'Pronti',
     title1: 'Recupero cabinati',
-    story: 'La sala giochi deve cambiare sede e i pezzi sono sparsi ovunque. Guida il camion e recupera tutto: gettoni e icone perdute.',
-    how: 'Scorri il dito nella direzione in cui vuoi andare.', coin: "Il gettone d'oro fa scappare i nemici.",
-    soon: 'Il livello 3 arriva presto',
+    story1: 'La sala giochi deve cambiare sede e i pezzi sono sparsi ovunque. Guida il camion e recupera tutto: gettoni e icone perdute.',
+    how1: 'Scorri il dito nella direzione in cui vuoi andare.', coin: "Il gettone d'oro fa scappare i nemici.",
     title2: 'Carica il camion', rows: 'Righe', nextPiece: 'Dopo', move: 'Scorri: sposta   Tocca: ruota', dropHelp: 'Scorri giu: lascia',
     story2: 'Tutto recuperato: ora va caricato. Incastra i cabinati nel cassone e completa 8 righe prima che il carico arrivi in cima.',
     how2: 'Scorri a destra o sinistra per spostare, tocca per ruotare, scorri in basso per lasciar cadere.',
-    won1: 'Tutto recuperato!', won2: 'Camion carico!', over: 'Continue?', again: 'Riprova', score: 'Punteggio',
-    nodeath: 'Nessuna vita persa: +1000', best: 'Il tuo record', board: 'La classifica online arriva presto', none: 'Ancora nessun punteggio' },
+    title3: 'Cantiere lampo',
+    story3: "L'inaugurazione sta per iniziare e la nuova sala e un disastro. Sistema i guai prima che scada il tempo.",
+    how3: "Scegli l'attrezzo giusto e tocca il guaio. Attrezzo sbagliato: meno 3 secondi.",
+    opening: 'Inaugurazione tra', progress: 'Sala pronta', pick: "Scegli l'attrezzo e tocca il guaio",
+    tools: ['Rullo', 'Chiave', 'Nastro'], problems: ['Muffa: rullo', 'Perdita: chiave', 'Scintille: nastro'],
+    won1: 'Tutto recuperato!', won2: 'Camion carico!', open1: 'Sala', open2: 'aperta!', over: 'Continue?', again: 'Gioca ancora', score: 'Punteggio',
+    nodeath: 'Nessuna vita persa', best: 'I migliori', board: 'Classifica di questo telefono', none: 'Ancora nessun punteggio',
+    sign: 'Firma il tuo punteggio', save: 'Salva' },
   en: { sub: 'Save the arcade room', play: 'Play', scores: 'Scores', who: 'Who are you?', next: 'Next', start: 'Go!', back: 'Menu',
     level: 'Lvl', left: 'Still to rescue', swipe: 'Swipe to drive', scared: 'Now they run away!', ready: 'Ready',
     title1: 'Rescue the cabinets',
-    story: 'The arcade has to move and its pieces are scattered everywhere. Drive the truck and rescue everything: tokens and lost icons.',
-    how: 'Swipe in the direction you want to go.', coin: 'The golden token makes the enemies flee.',
-    soon: 'Level 3 is coming soon',
+    story1: 'The arcade has to move and its pieces are scattered everywhere. Drive the truck and rescue everything: tokens and lost icons.',
+    how1: 'Swipe in the direction you want to go.', coin: 'The golden token makes the enemies flee.',
     title2: 'Load the truck', rows: 'Rows', nextPiece: 'Next', move: 'Swipe: move   Tap: rotate', dropHelp: 'Swipe down: drop',
     story2: 'Everything is rescued: now load it. Fit the cabinets into the cargo bed and complete 8 rows before the load reaches the top.',
     how2: 'Swipe left or right to move, tap to rotate, swipe down to drop.',
-    won1: 'All rescued!', won2: 'Truck loaded!', over: 'Continue?', again: 'Retry', score: 'Score',
-    nodeath: 'No life lost: +1000', best: 'Your best', board: 'The online leaderboard is coming soon', none: 'No score yet' }
+    title3: 'Rush job',
+    story3: 'The grand opening is about to start and the new room is a mess. Fix everything before time runs out.',
+    how3: 'Pick the right tool and tap the problem. Wrong tool: minus 3 seconds.',
+    opening: 'Opening in', progress: 'Room ready', pick: 'Pick a tool and tap the problem',
+    tools: ['Roller', 'Wrench', 'Tape'], problems: ['Mould: roller', 'Leak: wrench', 'Sparks: tape'],
+    won1: 'All rescued!', won2: 'Truck loaded!', open1: 'We are', open2: 'open!', over: 'Continue?', again: 'Play again', score: 'Score',
+    nodeath: 'No life lost', best: 'Best players', board: 'Scores on this phone', none: 'No score yet',
+    sign: 'Sign your score', save: 'Save' }
 };
 const HERO_TEXT = {
   it: { nerd: ['Il Nerd', '+5 secondi', 'in cantiere'], kid: ['Il Ragazzo', 'Camion piu', 'veloce'],
@@ -55,7 +67,7 @@ function button(x, y, w, h, label, fn, fill = P.orange, tc = P.petrol, sc = 2) {
   btns.push({ x, y, w, h, fn });
 }
 function para(s, y, c = P.petrol, max = 40, lh = 8) { A.wrap(s, max).forEach(l => { A.center(l, y, c); y += lh; }); return y; }
-function go(s) { scene = s; s.enter && s.enter(); }
+function go(s) { hideName(); scene = s; s.enter && s.enter(); }
 
 const Title = {
   draw() {
@@ -101,8 +113,8 @@ const Intro = {
   draw() {
     A.r(P.cream, 0, 0, W, H); A.header(t('level') + ' ' + level);
     A.center(t('title' + level), 36, P.red, 2);
-    let y = para(t(level === 1 ? 'story' : 'story2'), 54) + 6;
-    y = para(t(level === 1 ? 'how' : 'how2'), y, P.teal2) + 10;
+    let y = para(t('story' + level), 54) + 6;
+    y = para(t('how' + level), y, P.teal2) + 10;
     if (level === 1) {
       A.box(8, y, 164, 92, P.sand);
       ['scrapper', 'eviction', 'shortc', 'mould'].forEach((k, i) => {
@@ -110,77 +122,135 @@ const Intro = {
         A.text(ENEMY_NAMES[lang][i], 46, y + 12 + i * 20);
       });
       A.coin(90, y + 103); para(t('coin'), y + 113, P.red);
-    } else A.at(90, y + 40, 13, 10, 5, A.truck);
+    } else if (level === 2) A.at(90, y + 40, 13, 10, 5, A.truck);
+    else t('problems').forEach((name, i) => {
+      A.box(8, y + i * 40, 164, 34, P.sand);
+      L3.drawTool(i, 14, y + i * 40 + 4, P.sand);
+      A.text(name, 68, y + i * 40 + 14);
+    });
     button(50, 288, 80, 20, t('start'), start);
   },
   key(k) { if (k === 'Enter' || k === ' ') start(); }
 };
 function newGame() { level = 1; run = null; go(Intro); }
 function start() {
-  run = level === 1 ? L1.create(hero) : L2.create(hero, run ? run.lives : 3, run ? run.score : 0);
+  run = level === 1 ? L1.create(hero) : LEVELS[level].create(hero, run ? run.lives : 3, run ? run.score : 0);
   go(Play);
 }
 
 const labels = () => ({ level: t('level'), left: t('left'), swipe: t('swipe'), scared: t('scared'), ready: t('ready'),
-  rows: t('rows'), next: t('nextPiece'), move: t('move'), dropHelp: t('dropHelp') });
-const mod = () => level === 1 ? L1 : L2;
+  rows: t('rows'), next: t('nextPiece'), move: t('move'), dropHelp: t('dropHelp'),
+  opening: t('opening'), progress: t('progress'), pick: t('pick'), tools: t('tools') });
 const Play = {
   update(dt) {
-    mod().update(run, dt);
-    if (!run.over) return;
-    if (!run.won || level === 2) saveScore(run.score);   // the game ends here
-    go(End);
+    LEVELS[level].update(run, dt);
+    if (run.over) go(!run.won ? Over : level === LAST ? Party : Cleared);
   },
-  draw() { mod().draw(run, labels()); },
+  draw() { LEVELS[level].draw(run, labels()); },
   key(k) {
     if (k === 'Escape') return go(Title);
     if (level === 1) {
       const d = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down' }[k];
       if (d) L1.steer(run, d);
-    } else {
+    } else if (level === 2) {
       const c = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'rotate', ArrowDown: 'down', ' ': 'drop' }[k];
       if (c) L2.act(run, c);
-    }
+    } else if ('123'.includes(k)) L3.select(run, Number(k) - 1);
   },
+  press(x, y) { if (level === 3) L3.press(run, x, y); },
   swipe(d, first) {
     if (level === 1) L1.steer(run, d);
-    else if (d === 'left' || d === 'right') L2.act(run, d);
-    else if (d === 'down' && first) { L2.act(run, 'drop'); return 'stop'; }
+    else if (level === 2) {
+      if (d === 'left' || d === 'right') L2.act(run, d);
+      else if (d === 'down' && first) { L2.act(run, 'drop'); return 'stop'; }
+    }
   },
   tap() { if (level === 2) L2.act(run, 'rotate'); }
 };
 
-const End = {
+/* between two levels */
+const Cleared = {
   enter() { this.t = 0; },
   update(dt) { this.t += dt; },
   draw() {
     A.r(P.cream, 0, 0, W, H); A.stripes(40, 6);
-    A.center(run.won ? t('won' + level) : t('over'), 80, run.won ? P.teal : P.red, run.won ? 2 : 4);
+    A.center(t('won' + level), 80, P.teal, 2);
     A.center(t('score'), 120, P.teal2); A.center(String(run.score), 132, P.red, 4);
-    if (run.won) { if (!run.lost) A.center(t('nodeath'), 162, P.petrol); if (level === 2) A.center(t('soon'), 176, P.petrol); }
+    if (!run.lost) A.center(t('nodeath'), 162, P.petrol);
     A.at(90, 205, 13, 10, 4, A.truck);
     if (this.t > .8) {   // avoids pressing a button with the last swipe
-      if (run.won && level === 1) button(40, 244, 100, 22, t('next'), () => this.advance());
-      else button(40, 244, 100, 22, t('again'), newGame);
+      button(40, 244, 100, 22, t('next'), () => this.advance());
       button(40, 274, 100, 18, t('back'), () => go(Title), P.teal, P.cream);
     }
   },
-  advance() { level = 2; go(Intro); },
-  key(k) { if (this.t > .8 && k === 'Enter') { if (run.won && level === 1) this.advance(); else newGame(); } }
+  advance() { level++; go(Intro); },
+  key(k) { if (this.t > .8 && k === 'Enter') this.advance(); }
 };
 
+/* ---------- end of the game: signature ---------- */
+function showName() {
+  nameInput.value = store.get('name', '');
+  Object.assign(nameInput.style, { display: 'block', left: 24 / W * 100 + '%', top: 200 / H * 100 + '%',
+    width: 132 / W * 100 + '%', height: 20 / H * 100 + '%', fontSize: Math.max(16, cv.getBoundingClientRect().height * 11 / H) + 'px' });
+}
+function hideName() { if (nameInput.style.display === 'block') nameInput.blur(); nameInput.style.display = 'none'; }
+function sign() {
+  const name = nameInput.value.trim().toUpperCase().slice(0, 10);
+  if (!name) return nameInput.focus();
+  store.set('name', name);
+  Scores.mine = saveScore(name, run.score);
+  go(Scores);
+}
+function finalButtons() {
+  A.center(t('sign'), 188, P.petrol);
+  button(40, 232, 100, 20, t('save'), sign);
+  button(40, 262, 100, 18, t('again'), newGame, P.sand, P.petrol, 1);
+  button(40, 288, 100, 18, t('back'), () => go(Title), P.teal, P.cream);
+}
+const final = draw => ({
+  enter() { this.t = 0; this.asked = false; },
+  update(dt) {
+    this.t += dt;
+    if (!this.asked && this.t > .8) { this.asked = true; showName(); }
+  },
+  draw() { draw(this.t); if (this.asked) finalButtons(); }
+});
+const Over = final(() => {
+  A.r(P.cream, 0, 0, W, H); A.stripes(40, 6);
+  A.center(t('over'), 80, P.red, 4);
+  A.center(t('score'), 120, P.teal2); A.center(String(run.score), 132, P.red, 4);
+});
+/* the room opens: the cabinets light up one by one */
+const Party = final(time => {
+  A.r(P.cream, 0, 0, W, H);
+  [[P.red, 100], [P.orange, 93], [P.teal, 86]].forEach(([c, rad]) => A.disc(c, W / 2, 108, rad));
+  A.disc(P.cream, W / 2, 108, 79); A.r(P.cream, 0, 108, W, 110);
+  A.center(t('open1'), 48, P.red, 4); A.center(t('open2'), 74, P.petrol, 4);
+  A.center(t('score'), 104, P.teal2); A.center(String(run.score), 114, P.red, 3);
+  [P.red, P.teal, P.orange, P.petrol2].forEach((c, i) => A.at(30 + i * 40, 158, 14, 24, 2, (x, y) => L3.cabinet(x, y, c, time > .4 + i * .4)));
+});
+
 /* local scores for now: the online leaderboard will replace these two functions */
-function loadScores() { return store.get('scores', []); }
-function saveScore(score) { store.set('scores', loadScores().concat(score).sort((a, b) => b - a).slice(0, 5)); }
+function loadScores() { return store.get('scores', []).filter(s => s && typeof s.name === 'string'); }
+function saveScore(name, score) {
+  const entry = { name, score };
+  const top = loadScores().concat(entry).sort((a, b) => b.score - a.score).slice(0, 10);
+  store.set('scores', top);
+  return top.indexOf(entry);
+}
 const Scores = {
+  mine: -1,
   draw() {
     A.r(P.cream, 0, 0, W, H); A.header(t('scores'));
     const list = loadScores();
-    A.center(t('best'), 50, P.teal2);
-    if (!list.length) A.center(t('none'), 80, P.petrol);
-    list.forEach((s, i) => A.center((i + 1) + '.  ' + s, 70 + i * 18, i ? P.petrol : P.red, 2));
-    para(t('board'), 180, P.teal2);
-    button(40, 270, 100, 20, t('back'), () => go(Title));
+    A.box(10, 40, 160, 200, P.petrol); A.center(t('best'), 48, P.yellow);
+    if (!list.length) A.center(t('none'), 80, P.cream);
+    list.forEach((s, i) => {
+      const y = 64 + i * 17, c = i === this.mine ? P.yellow : P.cream, pts = String(s.score);
+      A.text((i + 1) + '.', 18, y, c); A.text(s.name, 34, y, c); A.text(pts, 162 - A.width(pts), y, c);
+    });
+    A.center(t('board'), 250, P.teal2);
+    button(40, 270, 100, 20, t('back'), () => { this.mine = -1; go(Title); });
   },
   key(k) { if (k === 'Escape') go(Title); }
 };
@@ -190,11 +260,13 @@ const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.
 // swipes are read on the whole page, so the finger can also start outside the picture
 let from = null, swiped = false;
 addEventListener('pointerdown', e => {
+  if (e.target === nameInput) return;   // let the phone open the keyboard
   e.preventDefault();
   from = null; swiped = false;
   const [x, y] = pos(e);
   const b = btns.find(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
   if (b) { b.fn(); return; }
+  scene.press && scene.press(x, y);
   from = [e.clientX, e.clientY];
 });
 addEventListener('pointermove', e => {
@@ -208,7 +280,11 @@ addEventListener('pointermove', e => {
 });
 addEventListener('pointerup', () => { if (from && !swiped && scene.tap) scene.tap(); from = null; });
 addEventListener('pointercancel', () => from = null);
-addEventListener('keydown', e => { if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault(); scene.key && scene.key(e.key); });
+addEventListener('keydown', e => {
+  if (e.target === nameInput) { if (e.key === 'Enter') sign(); return; }
+  if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault();
+  scene.key && scene.key(e.key);
+});
 
 /* ---------- loop ---------- */
 let last = 0;
@@ -222,10 +298,11 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 document.documentElement.lang = lang;
-// ?scene=heroes|intro|play|level2 opens a screen directly, for tests
+// ?scene=heroes|intro|play|level2|level3|party opens a screen directly, for tests
 const wanted = new URLSearchParams(location.search).get('scene');
 if (wanted === 'play') start();
-else if (wanted === 'level2') { level = 2; start(); }
+else if (wanted === 'level2' || wanted === 'level3') { level = Number(wanted.slice(5)); start(); }
+else if (wanted === 'party') { level = LAST; run = { score: 8750 }; go(Party); }
 else go({ heroes: Heroes, intro: Intro }[wanted] || Title);
 requestAnimationFrame(frame);
 })();

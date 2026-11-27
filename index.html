@@ -11,18 +11,27 @@
 html, body { margin: 0; height: 100%; background: #083342; overscroll-behavior: none; }
 body { display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none;
   -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
-canvas { width: min(100vw, calc(100vh * 180 / 320)); height: min(100vh, calc(100vw * 320 / 180)); display: block; }
+/* explicit width and height (not only aspect-ratio, which some phones lack) */
+#wrap { position: relative; width: min(100vw, calc(100vh * 180 / 320)); height: min(100vh, calc(100vw * 320 / 180)); }
 @supports (height: 100dvh) {
-  canvas { width: min(100vw, calc(100dvh * 180 / 320)); height: min(100dvh, calc(100vw * 320 / 180)); }
+  #wrap { width: min(100vw, calc(100dvh * 180 / 320)); height: min(100dvh, calc(100vw * 320 / 180)); }
 }
+canvas { width: 100%; height: 100%; display: block; }
+#name { position: absolute; display: none; box-sizing: border-box; padding: 0; outline: none; border: 3px solid #083342;
+  background: #E6DCC2; color: #083342; font-family: monospace; font-weight: bold; text-transform: uppercase; text-align: center;
+  -webkit-user-select: text; user-select: text; touch-action: auto; }
 </style>
 </head>
 <body>
-<canvas id="c" width="720" height="1280"></canvas>
-<script src="pixel-font.js?v=4"></script>
-<script src="art.js?v=4"></script>
-<script src="level1.js?v=4"></script>
-<script src="level2.js?v=4"></script>
-<script src="game.js?v=4"></script>
+<div id="wrap">
+  <canvas id="c" width="720" height="1280"></canvas>
+  <input id="name" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false">
+</div>
+<script src="pixel-font.js?v=5"></script>
+<script src="art.js?v=5"></script>
+<script src="level1.js?v=5"></script>
+<script src="level2.js?v=5"></script>
+<script src="level3.js?v=5"></script>
+<script src="game.js?v=5"></script>
 </body>
 </html>
