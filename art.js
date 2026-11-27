@@ -18,8 +18,8 @@ function stripes(y, t = 2) { r(P.red, 0, y, W, t); r(P.orange, 0, y + t, W, t); 
 function header(title) { r(P.petrol, 0, 0, W, 22); stripes(22); center(title, 6, P.cream, 2); }
 function heart(x, y, c) { r(c, x, y, 3, 2); r(c, x + 4, y, 3, 2); r(c, x, y + 2, 7, 3); r(c, x + 1, y + 5, 5, 1); r(c, x + 2, y + 6, 3, 1); r(c, x + 3, y + 7, 1, 1); }
 /* draws a sprite whose natural size is given, centred on (cx,cy) and scaled */
-function at(cx, cy, w, h, scale, fn, flip) {
-  const ctx = A.ctx; ctx.save(); ctx.translate(cx, cy); ctx.scale(flip ? -scale : scale, scale); fn(-w / 2, -h / 2); ctx.restore();
+function at(cx, cy, w, h, scale, fn, flip, angle = 0) {
+  const ctx = A.ctx; ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle); ctx.scale(flip ? -scale : scale, scale); fn(-w / 2, -h / 2); ctx.restore();
 }
 
 /* ---------- characters (24x41) ---------- */

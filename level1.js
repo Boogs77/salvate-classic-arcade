@@ -45,7 +45,7 @@ function create(hero) {
 }
 /* positions back to the start, the collected items stay collected */
 function reset(s) {
-  s.truck = { x: START[0], y: START[1], dir: null, next: null, face: 1 };
+  s.truck = { x: START[0], y: START[1], dir: null, next: null, face: 'right' };
   s.enemies = ENEMIES.map(e => ({ ...e, x: e.home[0], y: e.home[1], dir: null, out: e.wait, scared: false }));
   s.scaredLeft = 0; s.trail = []; s.t = 0; s.ready = 1.5; s.fx = [];
 }
@@ -115,7 +115,7 @@ function update(s, dt) {
   const slowed = s.trail.some(m => Math.hypot(m.x - t.x, m.y - t.y) < .6);
   t.onStep = () => { const x = Math.round(t.x), y = Math.round(t.y); if (Math.hypot(t.x - x, t.y - y) < .35) eat(s, x, y); };
   move(t, s.speed * (slowed ? .55 : 1) * dt, chooseTruck);
-  if (t.dir === 'left') t.face = -1; else if (t.dir === 'right') t.face = 1;
+  if (t.dir) t.face = t.dir;   // keeps the last heading when stopped
   if (s.over) return;
 
   for (const e of s.enemies) {
@@ -161,7 +161,9 @@ function draw(s, labels) {
     else A.at(px(x), py(y), 8, 8, 1.6, A.ITEMS[what]);
   }
   const t = s.truck;
-  A.at(px(t.x), py(t.y), 13, 10, 1.25, A.truck, t.face < 0);
+  // the sprite faces right: mirrored to go left (wheels stay down), rotated to go up or down
+  const angle = t.face === 'up' ? -Math.PI / 2 : t.face === 'down' ? Math.PI / 2 : 0;
+  A.at(px(t.x), py(t.y), 13, 10, 1.25, A.truck, t.face === 'left', angle);
   for (const e of s.enemies) {
     const blink = e.scared && s.scaredLeft < 2 && (s.scaredLeft * 6 | 0) % 2;
     A.at(px(e.x), py(e.y), 11, 11, 1.35, e.scared && !blink ? A.scared : A.ENEMY[e.kind]);
