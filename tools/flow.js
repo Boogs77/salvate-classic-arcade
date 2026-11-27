@@ -23,8 +23,10 @@ const sandbox = {
 };
 sandbox.window = sandbox;
 vm.createContext(sandbox);
-for (const f of ['pixel-font.js', 'art.js', 'level1.js', 'level2.js', 'level3.js', 'leaderboard.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), sandbox);
+for (const f of ['pixel-font.js', 'art.js', 'level1.js', 'level2.js', 'level3.js', 'leaderboard.js', 'sound.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), sandbox);
 
+const played = new Set();
+sandbox.Sound.play = name => { assert(sandbox.Sound.SOUNDS[name], 'unknown sound ' + name); played.add(name); };
 let run = null;
 for (const name of ['Level1', 'Level2', 'Level3']) {
   const create = sandbox[name].create;
@@ -65,6 +67,7 @@ assert.strictEqual(run.piece.m.join(), '.X,XX,.X', 'tap does not rotate the piec
 const before = run.grid.flat().filter(Boolean).length;
 ev('pointerdown', 90, 150); ev('pointermove', 90, 200); ev('pointermove', 90, 260); ev('pointerup', 90, 260);
 assert.strictEqual(run.grid.flat().filter(Boolean).length, before + 4, 'one downward swipe must drop exactly one piece');
+wait(.1);
 
 run.won = run.over = true;
 wait(1.5);
@@ -84,7 +87,8 @@ nameInput.value = 'test';
 tap(90, 242);                 // save
 const board = JSON.parse(saved['salvate.scores']);
 assert.deepStrictEqual([board.length, board[0].name], [1, 'TEST'], 'signature not saved');
-console.log('OK: touch controls, three levels and signature');
+for (const name of ['click', 'land', 'fix', 'win']) assert(played.has(name), 'sound never played: ' + name);
+console.log('OK: touch controls, three levels, signature and sounds');
 
 // online leaderboard against a fake server
 const sent = [];

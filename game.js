@@ -3,7 +3,7 @@
 'use strict';
 const A = window.Art, P = A.P, W = A.W, H = A.H;
 const LEVELS = { 1: window.Level1, 2: window.Level2, 3: window.Level3 }, LAST = 3;
-const L1 = window.Level1, L2 = window.Level2, L3 = window.Level3, Board = window.Leaderboard;
+const L1 = window.Level1, L2 = window.Level2, L3 = window.Level3, Board = window.Leaderboard, Sound = window.Sound;
 const cv = document.getElementById('c'), nameInput = document.getElementById('name');
 const ctx = cv.getContext('2d');
 const S = cv.width / W;
@@ -30,7 +30,7 @@ const TEXT = {
     tools: ['Rullo', 'Chiave', 'Nastro'], problems: ['Muffa: rullo', 'Perdita: chiave', 'Scintille: nastro'],
     won1: 'Tutto recuperato!', won2: 'Camion carico!', open1: 'Sala', open2: 'aperta!', over: 'Continue?', again: 'Gioca ancora', score: 'Punteggio',
     nodeath: 'Nessuna vita persa', best: 'I migliori', board: 'Classifica di questo telefono', boardOnline: 'Classifica online', loading: 'Carico...', offline: 'Senza rete: punteggi del telefono', none: 'Ancora nessun punteggio',
-    sign: 'Firma il tuo punteggio', save: 'Salva' },
+    sign: 'Firma il tuo punteggio', save: 'Salva', soundOn: 'Suono si', soundOff: 'Suono no' },
   en: { sub: 'Save the arcade room', play: 'Play', scores: 'Scores', who: 'Who are you?', next: 'Next', start: 'Go!', back: 'Menu',
     level: 'Lvl', left: 'Still to rescue', swipe: 'Swipe to drive', scared: 'Now they run away!', ready: 'Ready',
     title1: 'Rescue the cabinets',
@@ -46,7 +46,7 @@ const TEXT = {
     tools: ['Roller', 'Wrench', 'Tape'], problems: ['Mould: roller', 'Leak: wrench', 'Sparks: tape'],
     won1: 'All rescued!', won2: 'Truck loaded!', open1: 'We are', open2: 'open!', over: 'Continue?', again: 'Play again', score: 'Score',
     nodeath: 'No life lost', best: 'Best players', board: 'Scores on this phone', boardOnline: 'Online leaderboard', loading: 'Loading...', offline: 'No network: scores on this phone', none: 'No score yet',
-    sign: 'Sign your score', save: 'Save' }
+    sign: 'Sign your score', save: 'Save', soundOn: 'Sound on', soundOff: 'Sound off' }
 };
 const HERO_TEXT = {
   it: { nerd: ['Il Nerd', '+5 secondi', 'in cantiere'], kid: ['Il Ragazzo', 'Camion piu', 'veloce'],
@@ -59,6 +59,8 @@ const t = k => TEXT[lang][k];
 
 let scene = null, btns = [], run = null;
 let hero = A.HEROES.some(h => h.id === store.get('hero')) ? store.get('hero') : 'nerd';
+Sound.setMuted(store.get('muted', false));
+function toggleSound() { Sound.setMuted(!Sound.isMuted()); store.set('muted', Sound.isMuted()); Sound.play('click'); }
 const logo = new Image();
 logo.src = 'assets/logo.png';
 
@@ -79,7 +81,8 @@ const Title = {
     A.center('SAVE', 162, P.red, 5); A.center('CLASSIC ARCADE', 192, P.petrol, 3); A.center(t('sub'), 213, P.teal);
     button(40, 228, 100, 22, t('play'), () => go(Heroes));
     button(40, 258, 100, 18, t('scores'), () => go(Scores), P.teal, P.cream);
-    ['it', 'en'].forEach((l, i) => button(64 + i * 30, 286, 22, 11, l, () => setLang(l), lang === l ? P.yellow : P.sand, P.petrol, 1));
+    ['it', 'en'].forEach((l, i) => button(38 + i * 28, 286, 22, 11, l, () => setLang(l), lang === l ? P.yellow : P.sand, P.petrol, 1));
+    button(100, 286, 48, 11, t(Sound.isMuted() ? 'soundOff' : 'soundOn'), toggleSound, Sound.isMuted() ? P.sand : P.yellow, P.petrol, 1);
     A.stripes(308, 4);
   },
   key(k) { if (k === 'Enter' || k === ' ') go(Heroes); }
@@ -141,9 +144,31 @@ function start() {
 const labels = () => ({ level: t('level'), left: t('left'), swipe: t('swipe'), scared: t('scared'), ready: t('ready'),
   rows: t('rows'), next: t('nextPiece'), move: t('move'), dropHelp: t('dropHelp'),
   opening: t('opening'), progress: t('progress'), pick: t('pick'), tools: t('tools') });
+/* compares the level with the previous frame and plays what happened */
+let seen = null;
+function listen() {
+  const now = { run, score: run.score, lives: run.lives, rows: run.rows || 0, fixed: run.fixed || 0,
+    left: run.left || 0, coin: run.scaredLeft || 0, cells: run.grid ? run.grid.flat().filter(Boolean).length : 0 };
+  const was = seen;
+  seen = now;
+  if (!was || was.run !== run) return;
+  const gain = now.score - was.score;
+  if (run.over) Sound.play(run.won ? 'win' : 'over');
+  else if (now.lives < was.lives) Sound.play('lose');
+  else if (now.coin > was.coin + 1) Sound.play('coin');
+  else if (level === 1 && gain >= 400) Sound.play('catch');
+  else if (level === 1 && gain >= 200) Sound.play('item');
+  else if (level === 1 && gain > 0) Sound.play('dot');
+  else if (now.rows > was.rows) Sound.play('row');
+  else if (level === 2 && now.cells > was.cells) Sound.play('land');
+  else if (level === 3 && now.fixed > was.fixed) Sound.play('fix');
+  else if (level === 3 && was.left - now.left > 2) Sound.play('wrong');
+}
 const Play = {
+  enter() { seen = null; listen(); },
   update(dt) {
     LEVELS[level].update(run, dt);
+    listen();
     if (run.over) go(!run.won ? Over : level === LAST ? Party : Cleared);
   },
   draw() { LEVELS[level].draw(run, labels()); },
@@ -271,12 +296,13 @@ const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.
 // swipes are read on the whole page, so the finger can also start outside the picture
 let from = null, swiped = false;
 addEventListener('pointerdown', e => {
+  Sound.unlock();
   if (e.target === nameInput) return;   // let the phone open the keyboard
   e.preventDefault();
   from = null; swiped = false;
   const [x, y] = pos(e);
   const b = btns.find(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
-  if (b) { b.fn(); return; }
+  if (b) { Sound.play('click'); b.fn(); return; }
   scene.press && scene.press(x, y);
   from = [e.clientX, e.clientY];
 });
@@ -292,6 +318,7 @@ addEventListener('pointermove', e => {
 addEventListener('pointerup', () => { if (from && !swiped && scene.tap) scene.tap(); from = null; });
 addEventListener('pointercancel', () => from = null);
 addEventListener('keydown', e => {
+  Sound.unlock();
   if (e.target === nameInput) { if (e.key === 'Enter') sign(); return; }
   if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault();
   scene.key && scene.key(e.key);
