@@ -25,16 +25,16 @@ const BACK = { left: 'right', right: 'left', up: 'down', down: 'up' };
 const START = [5, 13], DEN = [5, 5];
 const SPECIAL = [[1, 5], [9, 3], [1, 11], [9, 9]];   // lost icons, one per type
 const ENEMIES = [
-  { kind: 'scrapper', speed: 3.2, wait: 2, home: [4, 5] },
-  { kind: 'eviction', speed: 3.0, wait: 6, home: [6, 5] },
-  { kind: 'shortc', speed: 2.6, wait: 10, home: [5, 5] },
-  { kind: 'mould', speed: 2.0, wait: 14, home: [5, 5] }
+  { kind: 'scrapper', speed: 2.4, wait: 4, home: [4, 5] },
+  { kind: 'eviction', speed: 2.2, wait: 12, home: [6, 5] },
+  { kind: 'shortc', speed: 2.0, wait: 22, home: [5, 5] },
+  { kind: 'mould', speed: 1.5, wait: 32, home: [5, 5] }
 ];
 const key = (x, y) => x + ',' + y;
 
 function create(hero) {
   const s = { hero, lives: 3, score: 0, lost: 0, dots: new Map(), over: false, won: false,
-    speed: hero === 'kid' ? 4.9 : 4.3, coinTime: hero === 'gamer' ? 9 : 6, random: Math.random };
+    speed: hero === 'kid' ? 4.9 : 4.3, coinTime: hero === 'gamer' ? 13 : 9, random: Math.random };
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++)
     if (!wall(x, y)) s.dots.set(key(x, y), MAZE[y][x] === 'o' ? 'coin' : 'dot');
   SPECIAL.forEach(([x, y], i) => s.dots.set(key(x, y), i));
@@ -82,7 +82,7 @@ function target(s, e) {
 function chooseEnemy(s, e, x, y) {
   let opts = Object.keys(DIRS).filter(d => open(x, y, d));
   if (opts.length > 1) opts = opts.filter(d => d !== BACK[e.dir]);
-  const wander = { scrapper: .15, eviction: .25, shortc: .8, mould: .6 }[e.kind];
+  const wander = { scrapper: .4, eviction: .5, shortc: .85, mould: .7 }[e.kind];
   if (s.random() < (e.scared ? .5 : wander)) { e.dir = opts[Math.floor(s.random() * opts.length)]; return; }
   const [tx, ty] = target(s, e), far = e.scared ? -1 : 1;
   const d2 = d => (x + DIRS[d][0] - tx) ** 2 + (y + DIRS[d][1] - ty) ** 2;
@@ -114,19 +114,19 @@ function update(s, dt) {
   if (t.next && t.dir && t.next === BACK[t.dir]) t.dir = t.next;
   const slowed = s.trail.some(m => Math.hypot(m.x - t.x, m.y - t.y) < .6);
   t.onStep = () => { const x = Math.round(t.x), y = Math.round(t.y); if (Math.hypot(t.x - x, t.y - y) < .35) eat(s, x, y); };
-  move(t, s.speed * (slowed ? .55 : 1) * dt, chooseTruck);
+  move(t, s.speed * (slowed ? .75 : 1) * dt, chooseTruck);
   if (t.dir) t.face = t.dir;   // keeps the last heading when stopped
   if (s.over) return;
 
   for (const e of s.enemies) {
     if (e.out > 0) { e.out -= dt; continue; }
-    let speed = e.scared ? 2 : e.speed;
-    if (e.kind === 'shortc' && !e.scared && s.t % 3 > 2.2) speed = 5.5;   // sudden bursts
+    let speed = e.scared ? 1.6 : e.speed;
+    if (e.kind === 'shortc' && !e.scared && s.t % 3 > 2.2) speed = 3.4;   // sudden bursts
     move(e, speed * dt, (a, x, y) => {
       if (a.kind === 'mould' && !a.scared && !s.trail.some(m => m.x === x && m.y === y)) s.trail.push({ x, y, left: 5 });
       chooseEnemy(s, a, x, y);
     });
-    if (Math.hypot(e.x - t.x, e.y - t.y) < .7) {
+    if (Math.hypot(e.x - t.x, e.y - t.y) < .55) {
       if (e.scared) {
         s.score += 400; s.fx.push({ x: e.x, y: e.y, t: 0, s: '+400' });
         Object.assign(e, { x: e.home[0], y: e.home[1], dir: null, out: 4, scared: false });
