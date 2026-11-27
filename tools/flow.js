@@ -23,7 +23,7 @@ const sandbox = {
 };
 sandbox.window = sandbox;
 vm.createContext(sandbox);
-for (const f of ['pixel-font.js', 'art.js', 'level1.js', 'level2.js', 'level3.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), sandbox);
+for (const f of ['pixel-font.js', 'art.js', 'level1.js', 'level2.js', 'level3.js', 'leaderboard.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), sandbox);
 
 let run = null;
 for (const name of ['Level1', 'Level2', 'Level3']) {
@@ -85,3 +85,24 @@ tap(90, 242);                 // save
 const board = JSON.parse(saved['salvate.scores']);
 assert.deepStrictEqual([board.length, board[0].name], [1, 'TEST'], 'signature not saved');
 console.log('OK: touch controls, three levels and signature');
+
+// online leaderboard against a fake server
+const sent = [];
+sandbox.LEADERBOARD_CONFIG = { projectId: 'demo', apiKey: 'test' };
+sandbox.fetch = async (url, o) => {
+  sent.push({ url, body: JSON.parse(o.body) });
+  const rows = [{ document: { fields: { name: { stringValue: 'ANNA' }, score: { integerValue: '99' } } } }, {}];
+  return { ok: true, json: async () => (url.includes(':runQuery') ? rows : {}) };
+};
+(async () => {
+  await sandbox.Leaderboard.add('TEST', 5);
+  assert.deepStrictEqual(Object.keys(sent[0].body.fields), ['name', 'score'], 'more than name and score sent');
+  const list = await sandbox.Leaderboard.top();
+  assert.strictEqual(JSON.stringify(list), '[{"name":"ANNA","score":99}]');
+  tap(90, 283);   // back to the title
+  tap(90, 267);   // leaderboard
+  await new Promise(done => setTimeout(done, 10));
+  wait(.1);
+  assert(sent.length === 3 && sent[2].url.includes(':runQuery'), 'the leaderboard screen does not ask the server');
+  console.log('OK: online leaderboard calls');
+})();

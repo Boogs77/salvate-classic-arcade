@@ -3,7 +3,7 @@
 'use strict';
 const A = window.Art, P = A.P, W = A.W, H = A.H;
 const LEVELS = { 1: window.Level1, 2: window.Level2, 3: window.Level3 }, LAST = 3;
-const L1 = window.Level1, L2 = window.Level2, L3 = window.Level3;
+const L1 = window.Level1, L2 = window.Level2, L3 = window.Level3, Board = window.Leaderboard;
 const cv = document.getElementById('c'), nameInput = document.getElementById('name');
 const ctx = cv.getContext('2d');
 const S = cv.width / W;
@@ -29,7 +29,7 @@ const TEXT = {
     opening: 'Inaugurazione tra', progress: 'Sala pronta', pick: "Scegli l'attrezzo e tocca il guaio",
     tools: ['Rullo', 'Chiave', 'Nastro'], problems: ['Muffa: rullo', 'Perdita: chiave', 'Scintille: nastro'],
     won1: 'Tutto recuperato!', won2: 'Camion carico!', open1: 'Sala', open2: 'aperta!', over: 'Continue?', again: 'Gioca ancora', score: 'Punteggio',
-    nodeath: 'Nessuna vita persa', best: 'I migliori', board: 'Classifica di questo telefono', none: 'Ancora nessun punteggio',
+    nodeath: 'Nessuna vita persa', best: 'I migliori', board: 'Classifica di questo telefono', boardOnline: 'Classifica online', loading: 'Carico...', offline: 'Senza rete: punteggi del telefono', none: 'Ancora nessun punteggio',
     sign: 'Firma il tuo punteggio', save: 'Salva' },
   en: { sub: 'Save the arcade room', play: 'Play', scores: 'Scores', who: 'Who are you?', next: 'Next', start: 'Go!', back: 'Menu',
     level: 'Lvl', left: 'Still to rescue', swipe: 'Swipe to drive', scared: 'Now they run away!', ready: 'Ready',
@@ -45,7 +45,7 @@ const TEXT = {
     opening: 'Opening in', progress: 'Room ready', pick: 'Pick a tool and tap the problem',
     tools: ['Roller', 'Wrench', 'Tape'], problems: ['Mould: roller', 'Leak: wrench', 'Sparks: tape'],
     won1: 'All rescued!', won2: 'Truck loaded!', open1: 'We are', open2: 'open!', over: 'Continue?', again: 'Play again', score: 'Score',
-    nodeath: 'No life lost', best: 'Best players', board: 'Scores on this phone', none: 'No score yet',
+    nodeath: 'No life lost', best: 'Best players', board: 'Scores on this phone', boardOnline: 'Online leaderboard', loading: 'Loading...', offline: 'No network: scores on this phone', none: 'No score yet',
     sign: 'Sign your score', save: 'Save' }
 };
 const HERO_TEXT = {
@@ -198,7 +198,10 @@ function sign() {
   const name = nameInput.value.trim().toUpperCase().slice(0, 10);
   if (!name) return nameInput.focus();
   store.set('name', name);
-  Scores.mine = saveScore(name, run.score);
+  saveScore(name, run.score);
+  Scores.mine = { name, score: run.score };
+  // the list is read after the new score has arrived
+  Scores.pending = Board.online() ? Board.add(name, run.score).catch(() => {}) : null;
   go(Scores);
 }
 function finalButtons() {
@@ -230,27 +233,35 @@ const Party = final(time => {
   [P.red, P.teal, P.orange, P.petrol2].forEach((c, i) => A.at(30 + i * 40, 158, 14, 24, 2, (x, y) => L3.cabinet(x, y, c, time > .4 + i * .4)));
 });
 
-/* local scores for now: the online leaderboard will replace these two functions */
+/* every score is kept on the phone; with a configured project the list shown is the online one */
 function loadScores() { return store.get('scores', []).filter(s => s && typeof s.name === 'string'); }
 function saveScore(name, score) {
-  const entry = { name, score };
-  const top = loadScores().concat(entry).sort((a, b) => b.score - a.score).slice(0, 10);
-  store.set('scores', top);
-  return top.indexOf(entry);
+  store.set('scores', loadScores().concat({ name, score }).sort((a, b) => b.score - a.score).slice(0, 10));
 }
 const Scores = {
-  mine: -1,
+  mine: null, pending: null,
+  enter() {
+    this.remote = null; this.failed = false;
+    if (!Board.online()) return;
+    const asked = this.asked = (this.asked || 0) + 1;
+    Promise.resolve(this.pending).then(() => Board.top())
+      .then(list => { if (asked === this.asked) this.remote = list; })
+      .catch(() => { if (asked === this.asked) this.failed = true; });
+    this.pending = null;
+  },
   draw() {
     A.r(P.cream, 0, 0, W, H); A.header(t('scores'));
-    const list = loadScores();
+    const waiting = Board.online() && !this.remote && !this.failed;
+    const list = this.remote || (waiting ? [] : loadScores());
     A.box(10, 40, 160, 200, P.petrol); A.center(t('best'), 48, P.yellow);
-    if (!list.length) A.center(t('none'), 80, P.cream);
+    if (!list.length) A.center(t(waiting ? 'loading' : 'none'), 80, P.cream);
+    const mine = this.mine ? list.findIndex(s => s.name === this.mine.name && s.score === this.mine.score) : -1;
     list.forEach((s, i) => {
-      const y = 64 + i * 17, c = i === this.mine ? P.yellow : P.cream, pts = String(s.score);
+      const y = 64 + i * 17, c = i === mine ? P.yellow : P.cream, pts = String(s.score);
       A.text((i + 1) + '.', 18, y, c); A.text(s.name, 34, y, c); A.text(pts, 162 - A.width(pts), y, c);
     });
-    A.center(t('board'), 250, P.teal2);
-    button(40, 270, 100, 20, t('back'), () => { this.mine = -1; go(Title); });
+    A.center(t(this.remote ? 'boardOnline' : this.failed ? 'offline' : 'board'), 250, P.teal2);
+    button(40, 270, 100, 20, t('back'), () => { this.mine = null; go(Title); });
   },
   key(k) { if (k === 'Escape') go(Title); }
 };
