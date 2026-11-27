@@ -169,10 +169,7 @@ function draw(s, labels) {
     A.at(px(e.x), py(e.y), 11, 11, 1.35, e.scared && !blink ? A.scared : A.ENEMY[e.kind]);
   }
   s.fx.forEach(f => A.center(f.s, py(f.y) - 6 - f.t * 10, P.red, 1, px(f.x) - 20, 40));
-  // top bar
-  A.r(P.petrol, 0, 0, A.W, 18); A.stripes(18, 1);
-  A.text(labels.level + ' 1', 5, 6, P.cream); A.center(String(s.score), 4, P.yellow, 2);
-  for (let i = 0; i < 3; i++) A.heart(145 + i * 11, 5, i < s.lives ? P.red : P.petrol2);
+  A.hud(labels.level + ' 1', s.score, s.lives);
   // bottom help
   const y = OY + ROWS * T + 4;
   A.center(labels.left + ': ' + s.dots.size, y + 3, P.petrol);

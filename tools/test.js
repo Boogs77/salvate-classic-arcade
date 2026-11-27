@@ -60,4 +60,45 @@ for (let f = 0; f < 60 * 300 && !s.over; f++) {
 }
 assert(s.won, 'level cannot be cleared, left: ' + s.dots.size);
 assert(s.score > 1900, 'score too low');
+// level 2: random play never overlaps or leaves the bed, and every game ends
+const L2 = require('../level2.js');
+for (let n = 0; n < 60; n++) {
+  const g = L2.create('nerd', 3, 0, random);
+  for (let f = 0; f < 60 * 600 && !g.over; f++) {
+    if (f % 8 === 0) L2.act(g, ['left', 'right', 'rotate', 'down', 'drop', 'left', 'right'][Math.floor(random() * 7)]);
+    L2.update(g, 1 / 60);
+    if (!g.over && g.ready <= 0) assert(L2.fits(g, g.piece), 'piece overlaps the load');
+  }
+  assert(g.over, 'level 2 never ends');
+}
+// a driver that picks the best column and turn for each piece must be able to load the truck
+let loaded = 0;
+for (let n = 0; n < 20; n++) {
+  const g = L2.create('boss', 3, 0, random);
+  while (!g.over) {
+    g.ready = 0;
+    let best = null, m = g.piece.m;
+    for (let turn = 0; turn < 4; turn++, m = L2.rotated(m)) for (let x = 0; x <= L2.COLS - m[0].length; x++) {
+      const p = { ...g.piece, m, x, y: 0 };
+      if (!L2.fits(g, p)) continue;
+      while (L2.fits(g, { ...p, y: p.y + 1 })) p.y++;
+      const grid = g.grid.map(r => r.slice());
+      L2.cells(p).forEach(([cx, cy]) => grid[cy][cx] = 1);
+      const full = grid.filter(r => r.every(Boolean)).length;
+      let holes = 0, height = 0;
+      for (let cx = 0; cx < L2.COLS; cx++) {
+        let top = false;
+        for (let cy = 0; cy < L2.ROWS; cy++) if (grid[cy][cx]) { if (!top) height += L2.ROWS - cy; top = true; } else if (top) holes++;
+      }
+      const value = full * 8 - holes * 7 - height;
+      if (!best || value > best.value) best = { value, p };
+    }
+    g.piece = { ...best.p, y: g.piece.y };
+    L2.act(g, 'drop');
+  }
+  if (g.won) loaded++;
+  L2.draw(g, { level: 'L', rows: 'x', next: 'x', move: 'x', dropHelp: 'x', ready: 'x' });
+}
+assert(loaded >= 19, 'level 2 cannot be completed: ' + loaded + '/20');
+console.log('OK: level 2 loaded ' + loaded + '/20 times');
 console.log('OK: ' + open + ' corridor tiles, ' + s.total + ' items, cleared in ' + s.t.toFixed(0) + ' s, random games lost ' + lost + '/40');

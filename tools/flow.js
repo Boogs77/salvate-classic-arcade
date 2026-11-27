@@ -1,0 +1,71 @@
+/* Runs the whole game with a fake page: touch gestures and the move from level 1 to level 2. */
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const handlers = {}, saved = {};
+let next = null, now = 0;
+const ctx = new Proxy({}, { get: () => () => {}, set: () => true });
+const sandbox = {
+  console, Math, URLSearchParams,
+  location: { search: '' },
+  document: {
+    documentElement: {},
+    getElementById: () => ({ width: 720, height: 1280, getContext: () => ctx, getBoundingClientRect: () => ({ left: 0, top: 0, width: 180, height: 320 }) })
+  },
+  localStorage: { getItem: k => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } },
+  Image: function () { return {}; },
+  addEventListener: (type, fn) => { handlers[type] = fn; },
+  requestAnimationFrame: fn => { next = fn; }
+};
+sandbox.window = sandbox;
+vm.createContext(sandbox);
+for (const f of ['pixel-font.js', 'art.js', 'level1.js', 'level2.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), sandbox);
+
+let run = null;
+for (const name of ['Level1', 'Level2']) {
+  const create = sandbox[name].create;
+  sandbox[name].create = (...args) => (run = create(...args));
+}
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'game.js'), 'utf8'), sandbox);
+
+const wait = seconds => { for (let i = 0; i < seconds * 60; i++) next(now += 1000 / 60); };
+const ev = (type, x, y) => handlers[type]({ clientX: x, clientY: y, preventDefault() {} });
+const tap = (x, y) => { ev('pointerdown', x, y); ev('pointerup', x, y); wait(.1); };
+const swipe = (x0, y0, x1, y1) => { ev('pointerdown', x0, y0); ev('pointermove', x1, y1); ev('pointerup', x1, y1); };
+
+wait(.1);
+tap(90, 239);                 // play
+tap(48, 217);                 // third character
+tap(90, 301);                 // next
+tap(90, 298);                 // go
+assert.strictEqual(run.hero, 'gamer');
+wait(2);
+swipe(100, 290, 60, 290);
+assert.strictEqual(run.truck.next, 'left', 'swipe does not steer the truck');
+
+// finish level 1 with one life gone
+run.lives = 2; run.won = run.over = true; run.score = 1234;
+wait(1.5);
+tap(90, 255);                 // next level
+tap(90, 298);                 // go
+assert(run.grid, 'level 2 did not start');
+assert.strictEqual(run.lives, 2, 'lives are not carried over');
+assert.strictEqual(run.score, 1234, 'score is not carried over');
+wait(1.5);
+const x = run.piece.x, shape = run.piece.m.join();
+swipe(90, 250, 120, 250);
+assert.strictEqual(run.piece.x, x + 1, 'swipe does not move the piece');
+run.piece = { ...run.piece, m: ['XXX', '.X.'], x: 3, y: 2 };
+tap(90, 150);
+assert.strictEqual(run.piece.m.join(), '.X,XX,.X', 'tap does not rotate the piece');
+const before = run.grid.flat().filter(Boolean).length;
+ev('pointerdown', 90, 150); ev('pointermove', 90, 200); ev('pointermove', 90, 260); ev('pointerup', 90, 260);
+assert.strictEqual(run.grid.flat().filter(Boolean).length, before + 4, 'one downward swipe must drop exactly one piece');
+
+run.won = run.over = true;
+wait(1.5);
+assert(JSON.parse(saved['salvate.scores']).length === 1, 'final score not saved');
+console.log('OK: touch controls and level flow');

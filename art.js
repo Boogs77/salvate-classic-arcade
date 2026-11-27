@@ -22,6 +22,12 @@ function at(cx, cy, w, h, scale, fn, flip, angle = 0) {
   const ctx = A.ctx; ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle); ctx.scale(flip ? -scale : scale, scale); fn(-w / 2, -h / 2); ctx.restore();
 }
 
+function hud(label, score, lives) {
+  r(P.petrol, 0, 0, W, 18); stripes(18, 1);
+  text(label, 5, 6, P.cream); center(String(score), 4, P.yellow, 2);
+  for (let i = 0; i < 3; i++) heart(145 + i * 11, 5, i < lives ? P.red : P.petrol2);
+}
+
 /* ---------- characters (24x41) ---------- */
 function person(x, y, o) {
   r(P.petrol, x + 6, y + 30, 5, 8); r(P.petrol, x + 13, y + 30, 5, 8);
@@ -69,7 +75,7 @@ function cherry(x, y) { r(P.teal2, x + 4, y, 1, 4); r(P.teal2, x + 5, y, 2, 1); 
 const ITEMS = [shroom, ship, block, cherry];
 function coin(x, y) { disc(P.petrol, x, y, 5); disc(P.yellow, x, y, 4); r(P.orange, x - 1, y - 2, 2, 5); }
 
-Object.assign(A, { r, text, center, disc, box, stripes, header, heart, at, person, HEROES, truck, ENEMY, scared, ITEMS, coin, width: F.width, wrap: F.wrap });
+Object.assign(A, { r, text, center, disc, box, stripes, header, heart, hud, at, person, HEROES, truck, ENEMY, scared, ITEMS, coin, width: F.width, wrap: F.wrap });
 root.Art = A;
 if (typeof module != 'undefined') module.exports = A;
 })(typeof window != 'undefined' ? window : globalThis);
